@@ -16,7 +16,7 @@ CircuitPython module for the MCP23S17 SPI I/O extenders.
 from micropython import const
 
 from .digital_inout import DigitalInOut
-from .mcp23sxx import MCP23SXX
+from .mcp23sxx import MCP23SXX, MCP23SXX_CODE_WRITE
 
 try:
     from typing import List
@@ -65,6 +65,15 @@ class MCP23S17(MCP23SXX):
         # For user information
         self.address = address
         if reset:
+            if address & 0x07:
+                # IOCON.HAEN is 0 at power-on, so the chip ignores its address
+                # pins and only answers to address 0.  Set HAEN through
+                # address 0, then again at this address (Rev. A errata, A2 high).
+                cmd_write = self.cmd_write
+                self.cmd_write = MCP23SXX_CODE_WRITE
+                self._write_u8(_MCP23S17_IOCON, 0x08)
+                self.cmd_write = cmd_write
+                self._write_u8(_MCP23S17_IOCON, 0x08)
             # Reset to all inputs with no pull-ups and no inverted polarity.
             self.iodir = 0xFFFF
             self.gppu = 0x0000
